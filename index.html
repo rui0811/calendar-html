@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f0eafa">
+<title>轻简日历</title>
+<style>
+:root{--bg:#fffcff;--panel:#f7effb;--card:#fff;--text:#302638;--muted:#8b8191;--accent:#927bb8;--border:#e8e0eb;--rest:#e5737a;--work:#7b8794}
+[data-theme="green"]{--bg:#fbfdf9;--panel:#edf4e8;--card:#fff;--text:#2d3829;--muted:#7e8978;--accent:#86a477;--border:#e0e8da}
+[data-theme="blue"]{--bg:#fbfdff;--panel:#eaf2f8;--card:#fff;--text:#293b4b;--muted:#7d8d9b;--accent:#6899bd;--border:#dfe8ef}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;transition:background .2s,color .2s}
+button,input,select,textarea{font:inherit;color:inherit}
+button{border:0;cursor:pointer;background:transparent;transition:background .15s,transform .08s;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button:active{transform:scale(.97)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+.app{max-width:640px;margin:auto;padding:10px 12px 0;height:100vh;height:100dvh;display:flex;flex-direction:column}
+
+/* 顶栏 */
+.top{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+.nav{width:38px;height:38px;border-radius:12px;background:var(--panel);color:var(--accent);font-size:22px;line-height:1}
+.ttl{position:relative;font-size:19px;font-weight:650;padding:6px 8px;border-radius:10px}
+.ttl .car{font-size:12px;color:var(--muted);margin-left:5px}
+.ttl:active{background:var(--panel)}
+.sp{flex:1}
+.pill{background:var(--panel);color:var(--accent);border-radius:12px;padding:0 13px;height:38px;font-size:14px;white-space:nowrap}
+
+/* 月历 */
+.week{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:12px;color:var(--muted);padding:2px 0 4px}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);grid-auto-rows:minmax(52px,1fr);gap:2px;touch-action:pan-y;max-height:46vh;max-height:46dvh}
+.cell{position:relative;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:3px 0;min-width:0}
+.cell b{font-size:17px;font-weight:550;line-height:1.2}
+.cell .sub{font-size:10px;color:var(--muted);max-width:100%;white-space:nowrap;overflow:hidden;line-height:1.2}
+.cell .dots{display:flex;gap:2px;height:4px}
+.cell .dots i{width:4px;height:4px;border-radius:50%}
+.cell.other{opacity:.38}
+.cell.today b{color:var(--accent)}
+.cell.rest b{color:var(--rest)}
+.cell.sel{background:var(--accent);color:#fff}
+.cell.sel b,.cell.sel .sub{color:#fff}
+.cell.sel .sub{opacity:.88}
+.bd{position:absolute;top:3px;right:6px;font-size:9px;font-weight:700;font-style:normal;color:var(--rest)}
+.bd.work{color:var(--work)}
+.cell.sel .bd{color:#fff}
+
+/* 月份滑动 */
+.gridwrap{position:relative;overflow-x:hidden;overflow-x:clip;overflow-y:visible;touch-action:pan-y}
+.grid.ghost{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+.detail.swap{animation:dfade .24s ease-out}
+@keyframes dfade{from{opacity:.35;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* 快速跳转：年月日滚轮 */
+.wheels{position:relative;display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:4px;height:200px;margin:6px 0 4px}
+.wband{position:absolute;left:0;right:0;top:80px;height:40px;border-radius:12px;background:var(--panel);pointer-events:none}
+.wheel{position:relative;height:200px;overflow-y:auto;scroll-snap-type:y mandatory;padding:80px 0;scrollbar-width:none;overscroll-behavior:contain;touch-action:pan-y;-webkit-mask-image:linear-gradient(transparent,#000 28%,#000 72%,transparent);mask-image:linear-gradient(transparent,#000 28%,#000 72%,transparent)}
+.wheel::-webkit-scrollbar{display:none}
+.wi{height:40px;line-height:40px;text-align:center;font-size:17px;color:var(--muted);scroll-snap-align:center;cursor:pointer}
+.wi.on{color:var(--text);font-weight:650;font-size:19px}
+
+/* 当日详情 */
+.detail{flex:1;min-height:0;overflow-y:auto;margin-top:10px;background:var(--panel);border-radius:22px 22px 0 0;padding:14px 16px 24px;-webkit-overflow-scrolling:touch}
+.dhead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:8px}
+.dhead b{font-size:17px;font-weight:650;display:block}
+.dhead small{color:var(--muted);font-size:12px;line-height:1.6;display:block;margin-top:2px}
+.addbtn{background:var(--accent);color:#fff;border-radius:12px;padding:8px 13px;font-size:14px;white-space:nowrap}
+.row{display:flex;gap:10px;align-items:flex-start;background:var(--card);border-radius:14px;padding:11px 12px;margin-top:8px;text-align:left;width:100%}
+.row .dot{width:9px;height:9px;border-radius:50%;margin-top:6px;flex:none}
+.row .tag{flex:none;width:22px;height:22px;border-radius:7px;color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center;margin-top:1px}
+.row .main{flex:1;min-width:0}
+.row .main b{font-weight:600;font-size:15px;overflow-wrap:anywhere}
+.row .main small{display:block;color:var(--muted);font-size:12px;line-height:1.6;margin-top:2px;overflow-wrap:anywhere}
+.row a{color:var(--accent)}
+.empty{color:var(--muted);font-size:14px;text-align:center;padding:26px 0 10px}
+
+/* 设置页与弹窗 */
+.sheet{position:fixed;inset:0;background:var(--bg);z-index:20;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.sheet-in{max-width:640px;margin:auto;padding:12px 14px 40px}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;min-height:46px}
+.sheet-head h3{margin:0;font-size:17px}
+.back{color:var(--accent);font-weight:600;padding:10px 4px;font-size:15px;min-width:52px;text-align:left}
+.sheet h4{margin:20px 4px 8px;font-size:13px;color:var(--muted);font-weight:600}
+.box{background:var(--panel);border-radius:18px;overflow:hidden}
+.crow{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--border)}
+.crow:last-child{border-bottom:0}
+.crow .cdot{width:10px;height:10px;border-radius:50%;flex:none}
+.crow .ci{flex:1;min-width:0}
+.crow .ci b{font-size:15px;font-weight:600;display:block;overflow-wrap:anywhere}
+.crow .ci small{color:var(--muted);font-size:12px;line-height:1.5;display:block;overflow-wrap:anywhere}
+.crow .ci small.err{color:var(--rest)}
+.ib{color:var(--accent);padding:6px 8px;font-size:17px;border-radius:10px}
+.act{display:block;width:100%;text-align:left;padding:14px;font-size:15px;border-bottom:1px solid var(--border);color:var(--text)}
+.act:last-child{border-bottom:0}
+.act small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.opt{display:flex;align-items:center;justify-content:space-between;padding:13px 14px;border-bottom:1px solid var(--border);font-size:15px}
+.opt:last-child{border-bottom:0}
+.opt select{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:6px 8px}
+input[type=checkbox].sw{appearance:none;-webkit-appearance:none;width:42px;height:24px;border-radius:12px;background:var(--border);position:relative;transition:background .15s;flex:none;margin:0}
+input[type=checkbox].sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .15s}
+input[type=checkbox].sw:checked{background:var(--accent)}
+input[type=checkbox].sw:checked::after{left:21px}
+.modal{position:fixed;inset:0;background:rgba(48,38,56,.38);display:flex;align-items:flex-end;justify-content:center;z-index:30}
+.mbox{background:var(--bg);width:100%;max-width:640px;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));max-height:90vh;max-height:90dvh;overflow:auto}
+.mbox h3{margin:0 0 12px;font-size:17px}
+.f{margin:10px 0}
+.f label{display:block;color:var(--muted);font-size:12px;margin-bottom:5px}
+.f input,.f select,.f textarea{width:100%;border:1px solid var(--border);border-radius:12px;background:var(--card);padding:11px 12px;font-size:15px}
+.f textarea{min-height:80px;resize:vertical}
+.f textarea.mono{font-size:12px;min-height:150px;font-family:ui-monospace,Menlo,Consolas,monospace}
+.btns{display:flex;gap:8px;margin-top:14px}
+.btns button{flex:1;padding:12px;border-radius:12px;background:var(--panel);color:var(--accent);font-weight:600}
+.btns button.pri{background:var(--accent);color:#fff}
+.btns button.dan{color:var(--rest)}
+.hint{color:var(--muted);font-size:12px;line-height:1.7;margin:6px 2px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:13px;max-width:90vw;z-index:40;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.show{opacity:.95}
+
+/* ===== PC 适配 ===== */
+.kbhint{display:none}
+@media(hover:hover) and (pointer:fine){
+ .nav:hover,.pill:hover,.btns button:hover{filter:brightness(.95)}
+ .ttl:hover{background:var(--panel)}
+ .cell:not(.sel):hover{background:var(--panel)}
+ .addbtn:hover{filter:brightness(1.08)}
+ button.row:hover{box-shadow:inset 0 0 0 1.5px var(--accent)}
+ .act:hover,.ib:hover{background:var(--card)}
+ .wi:hover{color:var(--text)}
+ .detail,.sheet,.mbox{scrollbar-width:thin}
+ .kbhint{display:block}
+}
+@media(min-width:700px){
+ .modal{align-items:center}
+ .mbox{border-radius:22px;max-width:520px;max-height:86vh;padding-bottom:18px}
+}
+@media(min-width:900px){
+ .app{max-width:1120px;padding:20px 28px 24px;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr);grid-template-rows:auto auto minmax(340px,1fr);column-gap:24px;grid-template-areas:"top top" "week detail" "grid detail"}
+ .top{grid-area:top;margin-bottom:12px}
+ .week{grid-area:week;font-size:13px;padding:2px 0 6px}
+ .gridwrap{grid-area:grid;min-height:0}
+ .grid{max-height:none;height:100%;grid-auto-rows:minmax(56px,1fr);gap:4px}
+ .detail{grid-area:detail;margin-top:0;border-radius:22px;padding:18px 20px 24px}
+ .ttl{font-size:22px}
+ .cell b{font-size:20px}
+ .cell .sub{font-size:12px}
+ .cell .dots,.cell .dots i{height:5px}
+ .cell .dots i{width:5px}
+ .bd{font-size:10px;top:6px;right:9px}
+ .sheet-in{max-width:760px}
+}
+</style>
+</head>
+<body data-theme="purple">
+<div class="app">
+  <div class="top">
+    <button class="nav" id="prev" aria-label="上个月" title="上个月（PageUp / 滚轮）">‹</button>
+    <button class="ttl" id="ttlBtn" aria-label="选择年月日" title="跳转日期（G）"><span id="ttl"></span><span class="car">▾</span></button>
+    <button class="nav" id="next" aria-label="下个月" title="下个月（PageDown / 滚轮）">›</button>
+    <span class="sp"></span>
+    <button class="pill" id="todayBtn" title="回到今天（T）">今天</button>
+    <button class="pill" id="menuBtn" aria-label="设置">☰</button>
+  </div>
+  <div class="week" id="week"></div>
+  <div class="gridwrap" id="gridwrap"><div class="grid" id="grid"></div></div>
+  <section class="detail" id="detail"></section>
+</div>
+
+<div class="sheet" id="sheet" hidden><div class="sheet-in" id="sheetIn"></div></div>
+<div class="modal" id="modal" hidden><div class="mbox" id="mbox"></div></div>
+<input type="file" id="fileIcs" accept=".ics,.ical,text/calendar" multiple hidden>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/* ========== 小工具 ========== */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k));}catch(e){return null;}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true;}catch(e){return false;}};
+const lsDel=k=>{try{localStorage.removeItem(k);}catch(e){}};
+let toastTimer;
+function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("show"),2800);}
+const pad=n=>String(n).padStart(2,"0");
+const ds=(y,m,d)=>y+"-"+pad(m)+"-"+pad(d);
+const fromDS=s=>{const a=s.split("-");return new Date(+a[0],+a[1]-1,+a[2]);};
+const toDS=dt=>ds(dt.getFullYear(),dt.getMonth()+1,dt.getDate());
+const addDays=(s,n)=>{const dt=fromDS(s);dt.setDate(dt.getDate()+n);return toDS(dt);};
+const dayDiff=(a,b)=>{const x=a.split("-"),y=b.split("-");return Math.round((Date.UTC(+y[0],+y[1]-1,+y[2])-Date.UTC(+x[0],+x[1]-1,+x[2]))/864e5);};
+const WEEKN=["日","一","二","三","四","五","六"];
+
+/* ========== 主题 ========== */
+const themes=[["purple","莫奈紫","#f0eafa"],["green","抹茶绿","#e6f0df"],["blue","海洋蓝","#e2eef7"]];
+let themeIndex=Math.max(0,themes.findIndex(t=>t[0]===lsGet("cal_theme")));
+function applyTheme(){const t=themes[themeIndex];document.body.dataset.theme=t[0];document.querySelector('meta[name="theme-color"]').setAttribute("content",t[2]);}
+applyTheme();
+
+/* ========== ICS 解析 ========== */
+const unesc=s=>s.replace(/\\n/gi,"\n").replace(/\\([,;\\])/g,"$1");
+function parseDT(v,params){
+ v=v.trim();
+ const m=v.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/);
+ if(!m)return null;
+ if(/VALUE=DATE(?!-TIME)/i.test(params)||m[4]===undefined)return {d:m[1]+"-"+m[2]+"-"+m[3],t:"",all:true};
+ if(m[7]){const dt=new Date(Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0)));return {d:toDS(dt),t:pad(dt.getHours())+":"+pad(dt.getMinutes())};}
+ return {d:m[1]+"-"+m[2]+"-"+m[3],t:m[4]+":"+m[5]};
+}
+function parseICS(text){
+ const lines=text.replace(/\r\n?/g,"\n").replace(/\n[ \t]/g,"").split("\n");
+ let name="",cur=null,alarm=false;const events=[];
+ for(const ln of lines){
+  if(ln==="BEGIN:VEVENT"){cur={};alarm=false;continue;}
+  if(ln==="END:VEVENT"){if(cur&&cur.s)events.push(cur);cur=null;continue;}
+  if(ln==="BEGIN:VALARM"){alarm=true;continue;}
+  if(ln==="END:VALARM"){alarm=false;continue;}
+  const i=ln.indexOf(":");if(i<0)continue;
+  const parts=ln.slice(0,i).split(";"),P=parts[0].toUpperCase(),params=parts.slice(1).join(";"),val=ln.slice(i+1);
+  if(!cur){if(P==="X-WR-CALNAME")name=unesc(val);continue;}
+  if(alarm)continue;
+  if(P==="DTSTART"){const d=parseDT(val,params);if(d){cur.s=d.d;cur.t=d.t;cur.allDay=!!d.all;}}
+  else if(P==="DTEND"){const d=parseDT(val,params);if(d)cur.endRaw=d;}
+  else if(P==="SUMMARY")cur.sum=unesc(val);
+  else if(P==="DESCRIPTION")cur.desc=unesc(val);
+  else if(P==="LOCATION")cur.loc=unesc(val);
+  else if(P==="RRULE")cur.rr=val;
+  else if(P==="EXDATE"){cur.ex=(cur.ex||[]).concat(val.split(",").map(x=>x.trim()).filter(x=>/^\d{8}/.test(x)).map(x=>x.slice(0,4)+"-"+x.slice(4,6)+"-"+x.slice(6,8)));}
+ }
+ events.forEach(e=>{
+  const en=e.endRaw;
+  if(en&&e.allDay)e.e=en.d>e.s?en.d:addDays(e.s,1);
+  else if(en)e.e=en.d>e.s?addDays(en.d,1):addDays(e.s,1);
+  else e.e=addDays(e.s,1);
+  delete e.endRaw;delete e.allDay;
+ });
+ return {name,events};
+}
+function compact(events){
+ const d=[],map=new Map();
+ const e=events.map(v=>{
+  let di=-1;if(v.desc){if(!map.has(v.desc)){map.set(v.desc,d.length);d.push(v.desc);}di=map.get(v.desc);}
+  return [v.s,v.e,v.t||"",v.sum||"",di,v.loc||"",v.rr||"",v.ex||null];
+ });
+ return {d,e};
+}
+const LUNAR_RE=/『(\S+)\s+(\S+)\s+(\d+)年』/;
+function detectKind(events){
+ if(!events.length)return "events";
+ const n=events.filter(e=>LUNAR_RE.test(e.sum||"")).length;
+ if(n>events.length*0.5)return "lunar";
+ return events.some(e=>/假期|补班/.test(e.sum||""))?"holiday":"events";
+}
+
+/* ========== 重复规则展开（常见的 日/周/月/年） ========== */
+const WDC=["SU","MO","TU","WE","TH","FR","SA"];
+function nthWeekday(y,m,wd,n){
+ const last=new Date(y,m,0).getDate();
+ if(n>0){const f=new Date(y,m-1,1).getDay();const d=1+((wd-f+7)%7)+(n-1)*7;return d<=last?d:0;}
+ const l=new Date(y,m-1,last).getDay();const d=last-((l-wd+7)%7)-(-n-1)*7;return d>=1?d:0;
+}
+function expand(ev,from,to){
+ const r={};ev.rr.split(";").forEach(p=>{const i=p.indexOf("=");if(i>0)r[p.slice(0,i).toUpperCase()]=p.slice(i+1);});
+ const iv=Math.max(1,+r.INTERVAL||1),cnt=r.COUNT?+r.COUNT:Infinity,S=ev.s,out=[],f=r.FREQ;
+ let end=to;
+ if(r.UNTIL){const u=r.UNTIL.slice(0,4)+"-"+r.UNTIL.slice(4,6)+"-"+r.UNTIL.slice(6,8);if(u<end)end=u;}
+ const ex=new Set(ev.ex||[]);let n=0;
+ const take=d=>{if(d<S)return true;if(d>end)return false;if(++n>cnt)return false;if(d>=from&&!ex.has(d))out.push(d);return true;};
+ const a=S.split("-").map(Number);
+ if(f==="DAILY"){for(let i=0;i<20000;i++)if(!take(addDays(S,i*iv)))break;}
+ else if(f==="WEEKLY"){
+  const sdow=fromDS(S).getDay();
+  const days=(r.BYDAY||WDC[sdow]).split(",").map(x=>WDC.indexOf(x.slice(-2))).filter(x=>x>=0).sort((p,q)=>((p+6)%7)-((q+6)%7));
+  const base=addDays(S,-((sdow+6)%7));
+  outer:for(let w=0;w<5000;w++){
+   const ws=addDays(base,w*iv*7);if(ws>end)break;
+   for(const wd of days){const d=addDays(ws,(wd+6)%7);if(d<S)continue;if(!take(d))break outer;}
+  }
+ }else if(f==="MONTHLY"||f==="YEARLY"){
+  const step=f==="YEARLY"?12*iv:iv;
+  for(let i=0;i<3000;i++){
+   const tm=(a[1]-1)+i*step,y=a[0]+Math.floor(tm/12),m=tm%12+1;
+   let d=a[2];
+   if(r.BYMONTHDAY)d=+r.BYMONTHDAY.split(",")[0];
+   else if(r.BYDAY&&f==="MONTHLY"){const mm=/^(-?\d+)?([A-Z]{2})$/.exec(r.BYDAY.split(",")[0]);if(mm)d=nthWeekday(y,m,WDC.indexOf(mm[2]),+(mm[1]||1));}
+   if(d<=0||d>new Date(y,m,0).getDate()){if(ds(y,m,1)>end)break;continue;}
+   if(!take(ds(y,m,d)))break;
+  }
+ }else if(S>=from&&S<=to)out.push(S);
+ return out;
+}
+
+/* ========== 数据：订阅、缓存、我的日程 ========== */
+const DEFAULTS=[
+ {id:"holiday",name:"中国节假日（含调休补班）",url:"https://www.shuyz.com/githubfiles/china-holiday-calender/master/holidayCal.ics",kind:"holiday",color:"#e5737a",on:true,builtin:true},
+ {id:"lunar",name:"农历与干支",url:"https://yangh9.github.io/ChinaCalendar/cal_lunar.ics",kind:"lunar",color:"#927bb8",on:true,builtin:true},
+ {id:"extra",name:"节假日补充",url:"https://wzx-xle.github.io/china-holidays-extra/china-holidays-extra.ics",kind:"events",color:"#e0a458",on:true,builtin:true}
+];
+const COLORS=["#6899bd","#6aa57a","#e0a458","#c77daa","#4fa5a5","#a58b6a"];
+// 离线备用：官方放假安排（网络读取失败时，仅用于第一个订阅）[名称,起,止,[补班日]]
+const FALLBACK=[
+["元旦","2022-12-31","2023-01-02",[]],["春节","2023-01-21","2023-01-27",["2023-01-28","2023-01-29"]],["清明节","2023-04-05","2023-04-05",[]],
+["劳动节","2023-04-29","2023-05-03",["2023-04-23","2023-05-06"]],["端午节","2023-06-22","2023-06-24",["2023-06-25"]],["中秋节、国庆节","2023-09-29","2023-10-06",["2023-10-07","2023-10-08"]],
+["元旦","2024-01-01","2024-01-01",[]],["春节","2024-02-10","2024-02-17",["2024-02-04","2024-02-18"]],["清明节","2024-04-04","2024-04-06",["2024-04-07"]],
+["劳动节","2024-05-01","2024-05-05",["2024-04-28","2024-05-11"]],["端午节","2024-06-10","2024-06-10",[]],["中秋节","2024-09-15","2024-09-17",["2024-09-14"]],["国庆节","2024-10-01","2024-10-07",["2024-09-29","2024-10-12"]],
+["元旦","2025-01-01","2025-01-01",[]],["春节","2025-01-28","2025-02-04",["2025-01-26","2025-02-08"]],["清明节","2025-04-04","2025-04-06",[]],
+["劳动节","2025-05-01","2025-05-05",["2025-04-27"]],["端午节","2025-05-31","2025-06-02",[]],["国庆节、中秋节","2025-10-01","2025-10-08",["2025-09-28","2025-10-11"]],
+["元旦","2026-01-01","2026-01-03",["2026-01-04"]],["春节","2026-02-15","2026-02-23",["2026-02-14","2026-02-28"]],["清明节","2026-04-04","2026-04-06",[]],
+["劳动节","2026-05-01","2026-05-05",["2026-05-09"]],["端午节","2026-06-19","2026-06-21",[]],["中秋节","2026-09-25","2026-09-27",[]],["国庆节","2026-10-01","2026-10-07",["2026-09-20","2026-10-10"]],
+["元旦","2027-01-01","2027-01-03",[]],["春节","2027-02-05","2027-02-13",["2027-01-31","2027-02-14"]],["清明节","2027-04-03","2027-04-05",[]],
+["劳动节","2027-05-01","2027-05-05",["2027-05-08"]],["端午节","2027-06-09","2027-06-09",[]],["中秋节","2027-09-15","2027-09-15",[]],["国庆节","2027-10-01","2027-10-07",["2027-09-26","2027-10-09"]]
+];
+function fallbackData(){
+ const ev=[];
+ FALLBACK.forEach(h=>{
+  const n=dayDiff(h[1],h[2])+1,md=s=>(+s.slice(5,7))+"月"+(+s.slice(8,10))+"日";
+  const desc=h[0]+"：放假 "+md(h[1])+(n>1?"至"+md(h[2]):"")+"，共"+n+"天。"+(h[3].length?h[3].map(md).join("、")+"上班。":"")+"\n（离线备用数据）";
+  for(let i=0;i<n;i++){const d=addDays(h[1],i);ev.push({s:d,e:addDays(d,1),t:"",sum:h[0]+" 假期 第"+(i+1)+"天/共"+n+"天",desc});}
+  h[3].forEach(d=>ev.push({s:d,e:addDays(d,1),t:"09:00",sum:h[0]+" 补班",desc}));
+ });
+ return compact(ev);
+}
+let cfg=lsGet("cal_cfg");
+if(!cfg||!Array.isArray(cfg.cals))cfg={weekStart:1,showLunar:true,showBadge:true,cals:DEFAULTS.map(c=>Object.assign({},c))};
+let my=lsGet("cal_my");if(!Array.isArray(my))my=[];
+const saveCfg=()=>lsSet("cal_cfg",{weekStart:cfg.weekStart,showLunar:cfg.showLunar,showBadge:cfg.showBadge,
+ cals:cfg.cals.map(c=>({id:c.id,name:c.name,url:c.url,kind:c.kind,color:c.color,on:c.on,builtin:c.builtin,updated:c.updated,err:c.err,fallback:c.fallback}))});
+const saveMy=()=>lsSet("cal_my",my);
+function saveData(c){if(!c.data)return;if(!lsSet("cal_data_"+c.id,c.data))toast("存储空间不足：“"+c.name+"”的数据只保留到关闭页面");}
+function indexCal(c){
+ c.idx=new Map();c.rec=[];
+ if(!c.data)return;
+ c.data.e.forEach(a=>{
+  const ev={s:a[0],e:a[1],t:a[2],sum:a[3],desc:a[4]>=0?(c.data.d[a[4]]||""):"",loc:a[5],rr:a[6],ex:a[7],cal:c};
+  if(ev.rr){c.rec.push(ev);return;}
+  let d=ev.s,i=0;
+  while(d<ev.e&&i<400){let l=c.idx.get(d);if(!l){l=[];c.idx.set(d,l);}l.push(ev);d=addDays(d,1);i++;}
+ });
+}
+const MYCAL={id:"my",name:"我的日程",color:"var(--accent)",kind:"mine",on:true};
+let myIdx=new Map(),myRec=[],recMap=new Map();
+function reindexMy(){
+ myIdx=new Map();myRec=[];
+ my.forEach(m=>{
+  const ev={s:m.s,e:addDays(m.s,1),t:m.t||"",sum:m.sum,desc:m.desc||"",rr:m.rr||"",id:m.id,mine:true,cal:MYCAL};
+  if(ev.rr){myRec.push(ev);return;}
+  let l=myIdx.get(ev.s);if(!l){l=[];myIdx.set(ev.s,l);}l.push(ev);
+ });
+}
+function rebuildRec(from,to){
+ recMap=new Map();
+ const all=[];cfg.cals.forEach(c=>{if(c.on&&c.rec)c.rec.forEach(e=>all.push(e));});myRec.forEach(e=>all.push(e));
+ all.forEach(ev=>{
+  const dur=Math.max(1,dayDiff(ev.s,ev.e));
+  expand(ev,addDays(from,-(dur-1)),to).forEach(o=>{
+   for(let k=0;k<dur;k++){const d=addDays(o,k);if(d<from||d>to)continue;let l=recMap.get(d);if(!l){l=[];recMap.set(d,l);}l.push(ev);}
+  });
+ });
+}
+const cleanName=s=>(s||"").replace(/\s*(假期|补班).*$/,"").trim();
+function dayInfo(date){
+ const info={lunar:null,rest:[],work:[],ev:[]};
+ const list=[];
+ cfg.cals.forEach(c=>{if(c.on&&c.idx){const l=c.idx.get(date);if(l)l.forEach(e=>list.push(e));}});
+ (myIdx.get(date)||[]).forEach(e=>list.push(e));
+ (recMap.get(date)||[]).forEach(e=>list.push(e));
+ list.forEach(ev=>{
+  const m=LUNAR_RE.exec(ev.sum||"");
+  if(ev.cal.kind==="lunar"||(m&&!ev.mine)){if(m&&!info.lunar)info.lunar={m:m[1],d:m[2],y:m[3],gz:ev.loc||""};return;}
+  if(/补班|调班/.test(ev.sum))info.work.push(ev);
+  else if(!ev.mine&&/假期/.test(ev.sum))info.rest.push(ev);
+  else info.ev.push(ev);
+ });
+ info.ev.sort((a,b)=>(a.t||"").localeCompare(b.t||""));
+ return info;
+}
+
+/* ========== 获取订阅 ========== */
+async function fetchText(url){
+ const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),20000);
+ try{const r=await fetch(url,{signal:ctl.signal});if(!r.ok)throw new Error("HTTP "+r.status);return await r.text();}
+ finally{clearTimeout(t);}
+}
+async function refreshCal(c,quiet){
+ c.busy=true;if(!$("sheet").hidden)renderSettings();
+ try{
+  const p=parseICS(await fetchText(c.url));
+  if(!p.events.length)throw new Error("empty");
+  c.data=compact(p.events);c.updated=Date.now();c.err="";c.fallback=false;
+  if(c.kind==="events"&&c.builtin!==true)c.kind=detectKind(p.events);
+  saveData(c);
+ }catch(e){
+  c.err=e&&e.name==="AbortError"?"请求超时":e&&e.message==="empty"?"文件里没有读取到日程":"无法读取：网络不通，或该网站不允许网页直接访问";
+  if(!c.data&&c.id==="holiday"){c.data=fallbackData();c.fallback=true;}
+  if(!quiet)toast("“"+c.name+"”更新失败");
+ }
+ c.busy=false;indexCal(c);saveCfg();render();if(!$("sheet").hidden)renderSettings();
+}
+
+/* ========== 月历渲染 ========== */
+const now0=new Date();
+let today=toDS(now0),sel=today,view={y:now0.getFullYear(),m:now0.getMonth()};
+const short=s=>s.split("、")[0];
+function cellHTML(d,inMonth){
+ const info=dayInfo(d),dn=+d.slice(8,10);
+ let sub="";
+ if(info.rest.length)sub=short(cleanName(info.rest[0].sum));
+ else{
+  const f=info.ev.find(e=>!e.mine&&!e.t&&short(cleanName(e.sum)).length<=4);
+  if(f)sub=short(cleanName(f.sum));
+  else if(cfg.showLunar&&info.lunar)sub=info.lunar.d==="初一"?info.lunar.m:info.lunar.d;
+ }
+ const dots=info.ev.slice(0,3).map(e=>'<i style="background:'+e.cal.color+'"></i>').join("");
+ const badge=cfg.showBadge?(info.rest.length?'<i class="bd">休</i>':info.work.length?'<i class="bd work">班</i>':""):"";
+ return '<button class="cell'+(inMonth?"":" other")+(d===today?" today":"")+(d===sel?" sel":"")+(info.rest.length?" rest":"")+'" data-d="'+d+'">'+badge+'<b>'+dn+'</b><span class="sub">'+esc(sub)+'</span><span class="dots">'+dots+'</span></button>';
+}
+function monthDates(y,m){
+ const first=ds(y,m+1,1),off=(fromDS(first).getDay()-cfg.weekStart+7)%7,start=addDays(first,-off);
+ return Array.from({length:42},(_,i)=>addDays(start,i));
+}
+function render(){
+ const {y,m}=view;
+ $("ttl").textContent=y+"年"+(m+1)+"月";
+ $("week").innerHTML=Array.from({length:7},(_,i)=>"<span>"+WEEKN[(i+cfg.weekStart)%7]+"</span>").join("");
+ const dates=monthDates(y,m);
+ rebuildRec(dates[0],dates[41]);
+ $("grid").innerHTML=dates.map(d=>cellHTML(d,+d.slice(5,7)===m+1)).join("");
+ renderDetail();
+}
+function banner(ev,tag,color){
+ let desc=ev.desc||"",link="";
+ const mm=desc.match(/https:\/\/\S+/);
+ if(mm){link=mm[0];desc=desc.replace(/\n*放假通知:?\s*https:\/\/\S+/,"");}
+ return '<div class="row"><span class="tag" style="background:'+color+'">'+tag+'</span><div class="main"><b>'+esc(ev.sum)+'</b>'+
+  (desc?'<small>'+esc(desc.trim()).replace(/\n/g,"<br>")+'</small>':"")+
+  (link?'<small><a href="'+esc(link)+'" target="_blank" rel="noopener noreferrer">查看放假通知</a></small>':"")+'</div></div>';
+}
+function renderDetail(){
+ const info=dayInfo(sel),dt=fromDS(sel);
+ let lunar="";
+ if(info.lunar)lunar="农历"+info.lunar.m+info.lunar.d+(info.lunar.gz?"　"+info.lunar.gz:"");
+ let h='<div class="dhead"><div><b>'+(dt.getMonth()+1)+'月'+dt.getDate()+'日　周'+WEEKN[dt.getDay()]+(sel===today?'　今天':'')+'</b>'+(lunar?'<small>'+esc(lunar)+'</small>':'')+'</div><button class="addbtn" id="addEv">＋ 日程</button></div>';
+ info.rest.forEach(e=>{h+=banner(e,"休","var(--rest)");});
+ info.work.forEach(e=>{h+=banner(e,"班","var(--work)");});
+ info.ev.forEach(e=>{
+  h+='<'+(e.mine?'button data-edit="'+esc(e.id)+'"':'div')+' class="row"><span class="dot" style="background:'+e.cal.color+'"></span><div class="main"><b>'+esc(e.sum||"（无标题）")+'</b><small>'+(e.t?esc(e.t):"全天")+'　'+esc(e.cal.name)+(e.rr?"　重复":"")+(e.loc?"　"+esc(e.loc):"")+'</small>'+
+   (e.desc?'<small>'+esc(e.desc).replace(/\n/g,"<br>")+'</small>':"")+'</div></'+(e.mine?'button':'div')+'>';
+ });
+ if(!info.rest.length&&!info.work.length&&!info.ev.length)h+='<div class="empty">这一天没有日程</div>';
+ $("detail").innerHTML=h;
+}
+function goto(d){sel=d;const dt=fromDS(d);view={y:dt.getFullYear(),m:dt.getMonth()};render();}
+function shiftMonth(n){
+ const dt=new Date(view.y,view.m+n,1);view={y:dt.getFullYear(),m:dt.getMonth()};
+ const last=new Date(view.y,view.m+1,0).getDate(),d=Math.min(+sel.slice(8,10),last);
+ sel=ds(view.y,view.m+1,d);render();
+}
+$("prev").addEventListener("click",()=>go(-1));
+$("next").addEventListener("click",()=>go(1));
+$("todayBtn").addEventListener("click",()=>{today=toDS(new Date());goto(today);});
+$("ttlBtn").addEventListener("click",openJump);
+$("grid").addEventListener("click",e=>{
+ if(performance.now()<noClickUntil)return;
+ const b=e.target.closest(".cell");if(!b)return;
+ const d=b.dataset.d;
+ if(+d.slice(5,7)!==view.m+1)goto(d);else{sel=d;render();}
+});
+/* ===== 快速跳转日期 ===== */
+function openJump(){
+ const H=40,dt=fromDS(sel);
+ let y=dt.getFullYear(),m=dt.getMonth()+1,d=dt.getDate();
+ const y0=Math.min(1970,y),y1=Math.max(2100,y);
+ const dim=(yy,mm)=>new Date(yy,mm,0).getDate();
+ openModal('<h3>跳转到日期</h3><div class="wheels"><div class="wband"></div><div class="wheel" id="wY"></div><div class="wheel" id="wM"></div><div class="wheel" id="wD"></div></div>'+
+  '<div class="btns"><button id="jToday">今天</button><button id="jCancel">取消</button><button class="pri" id="jOk">跳转</button></div>');
+ const wY=$("wY"),wM=$("wM"),wD=$("wD");
+ function fill(el,from,to,suffix,cur){
+  let h="";for(let v=from;v<=to;v++)h+='<div class="wi'+(v===cur?" on":"")+'" data-v="'+v+'">'+v+suffix+'</div>';
+  el.innerHTML=h;el.dataset.from=from;el.scrollTop=(cur-from)*H;
+ }
+ function bind(el,get,set){
+  const from=()=>+el.dataset.from,max=()=>el.children.length-1;
+  el.addEventListener("scroll",()=>{
+   const i=Math.max(0,Math.min(max(),Math.round(el.scrollTop/H))),v=from()+i;
+   if(v===get())return;
+   const old=el.querySelector(".on");if(old)old.classList.remove("on");
+   el.children[i].classList.add("on");
+   set(v);
+  },{passive:true});
+  el.addEventListener("click",e=>{
+   const it=e.target.closest(".wi");if(!it)return;
+   el.scrollTo({top:(+it.dataset.v-from())*H,behavior:"smooth"});
+  });
+ }
+ function fixDay(){
+  const n=dim(y,m);
+  if(wD.children.length===n)return;
+  if(d>n)d=n;
+  fill(wD,1,n,"日",d);
+ }
+ fill(wY,y0,y1,"年",y);fill(wM,1,12,"月",m);fill(wD,1,dim(y,m),"日",d);
+ bind(wY,()=>y,v=>{y=v;fixDay();});
+ bind(wM,()=>m,v=>{m=v;fixDay();});
+ bind(wD,()=>d,v=>{d=v;});
+ $("jCancel").addEventListener("click",closeModal);
+ $("jToday").addEventListener("click",()=>{today=toDS(new Date());closeModal();goto(today);});
+ $("jOk").addEventListener("click",()=>{closeModal();goto(ds(y,m,d));});
+}
+
+/* ===== 月份滑动：跟手拖动 + 邻月预览 + 惯性吸附 ===== */
+const gw=$("gridwrap"),gridEl=$("grid");
+const reduceMotion=matchMedia("(prefers-reduced-motion: reduce)");
+let drag=null,anim=null,noClickUntil=0;
+function ensureGhost(n){
+ if(drag&&drag.n===n)return;
+ if(drag)drag.g.remove();
+ const dt=new Date(view.y,view.m+n,1),y=dt.getFullYear(),m=dt.getMonth();
+ const last=new Date(y,m+1,0).getDate(),ns=ds(y,m+1,Math.min(+sel.slice(8,10),last));
+ const cur=monthDates(view.y,view.m),nb=monthDates(y,m);
+ rebuildRec(cur[0]<nb[0]?cur[0]:nb[0],cur[41]>nb[41]?cur[41]:nb[41]);
+ const old=sel;sel=ns;
+ const g=document.createElement("div");
+ g.className="grid ghost";g.setAttribute("aria-hidden","true");g.setAttribute("inert","");
+ g.innerHTML=nb.map(d=>cellHTML(d,+d.slice(5,7)===m+1)).join("");
+ sel=old;
+ gw.appendChild(g);
+ gridEl.style.willChange=g.style.willChange="transform";
+ drag={n,g};
+}
+function setOffset(dx){
+ const W=gw.offsetWidth||320;
+ gridEl.style.transform="translate3d("+dx+"px,0,0)";
+ drag.g.style.transform="translate3d("+(dx+drag.n*W)+"px,0,0)";
+}
+function clearDrag(){
+ if(drag)drag.g.remove();
+ drag=null;
+ gridEl.style.transition=gridEl.style.transform=gridEl.style.willChange="";
+}
+// commit=true 切到邻月；false 回弹。dx 为当前偏移
+function settle(commit,dx){
+ if(!drag)return;
+ const W=gw.offsetWidth||320,n=drag.n,g=drag.g;
+ const target=commit?-n*W:0;
+ const frac=Math.min(1,Math.abs(target-dx)/W);
+ const ms=reduceMotion.matches?0:Math.round(160+140*frac);
+ let finished=false;
+ const done=()=>{
+  if(finished)return;finished=true;anim=null;clearTimeout(tm);
+  gridEl.removeEventListener("transitionend",onEnd);
+  if(commit){
+   shiftMonth(n);
+   const d=$("detail");d.classList.remove("swap");void d.offsetWidth;d.classList.add("swap");
+  }
+  clearDrag();
+ };
+ const onEnd=e=>{if(e.target===gridEl&&e.propertyName==="transform")done();};
+ const tm=setTimeout(done,ms+80);
+ anim={done};
+ if(!ms){done();return;}
+ gridEl.addEventListener("transitionend",onEnd);
+ const tr="transform "+ms+"ms cubic-bezier(.22,.8,.28,1)";
+ void gw.offsetWidth;
+ gridEl.style.transition=g.style.transition=tr;
+ gridEl.style.transform="translate3d("+target+"px,0,0)";
+ g.style.transform="translate3d("+(target+n*W)+"px,0,0)";
+}
+function go(n){
+ if(anim)anim.done();
+ if(reduceMotion.matches){shiftMonth(n);return;}
+ ensureGhost(n);setOffset(0);
+ settle(true,0);
+}
+(function(){
+ let x0=0,y0=0,lastX=0,lastT=0,vx=0,lock=0,tracking=false,dx=0;
+ gw.addEventListener("touchstart",e=>{
+  if(e.touches.length!==1){tracking=false;return;}
+  if(anim)anim.done();
+  const t=e.touches[0];
+  x0=lastX=t.clientX;y0=t.clientY;lastT=e.timeStamp;vx=0;lock=0;dx=0;tracking=true;
+ },{passive:true});
+ gw.addEventListener("touchmove",e=>{
+  if(!tracking)return;
+  const t=e.touches[0];
+  if(!lock){
+   const ax=Math.abs(t.clientX-x0),ay=Math.abs(t.clientY-y0);
+   if(ax<8&&ay<8)return;
+   if(ax>ay*1.2){lock=1;x0=t.clientX;lastX=t.clientX;lastT=e.timeStamp;}
+   else{lock=2;tracking=false;return;}
+  }
+  dx=t.clientX-x0;
+  const dt=e.timeStamp-lastT;
+  if(dt>0){vx=0.7*vx+0.3*((t.clientX-lastX)/dt);lastX=t.clientX;lastT=e.timeStamp;}
+  if(!dx)return;
+  ensureGhost(dx<0?1:-1);
+  setOffset(dx);
+ },{passive:true});
+ const finish=cancel=>{
+  if(!tracking||lock!==1){tracking=false;return;}
+  tracking=false;noClickUntil=performance.now()+350;
+  if(!drag)return;
+  const W=gw.offsetWidth||320,n=drag.n;
+  const fling=Math.abs(vx)>0.35&&(vx<0)===(n>0);
+  settle(!cancel&&(Math.abs(dx)>W*0.22||fling),dx);
+ };
+ gw.addEventListener("touchend",()=>finish(false),{passive:true});
+ gw.addEventListener("touchcancel",()=>finish(true),{passive:true});
+})();
+$("detail").addEventListener("click",e=>{
+ if(e.target.closest("#addEv"))return editEvent(null);
+ const b=e.target.closest("[data-edit]");if(b)editEvent(b.dataset.edit);
+});
+
+/* ===== PC：滚轮切月 + 键盘导航 + 弹窗回车确认 ===== */
+(function(){
+ let lock=0;
+ gw.addEventListener("wheel",e=>{
+  const dy=e.deltaMode===1?e.deltaY*32:e.deltaY,dx=e.deltaMode===1?e.deltaX*32:e.deltaX;
+  const d=Math.abs(dy)>=Math.abs(dx)?dy:dx;
+  if(Math.abs(d)<4)return;
+  e.preventDefault();
+  const t=performance.now();if(t<lock)return;
+  lock=t+320;go(d>0?1:-1);
+ },{passive:false});
+ document.addEventListener("keydown",e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(!$("modal").hidden||!$("sheet").hidden)return;
+  const t=e.target;if(t&&/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName))return;
+  const k=e.key;let n=0;
+  if(k==="ArrowLeft")n=-1;else if(k==="ArrowRight")n=1;else if(k==="ArrowUp")n=-7;else if(k==="ArrowDown")n=7;
+  if(n){e.preventDefault();goto(addDays(sel,n));return;}
+  if(k==="PageUp"){e.preventDefault();go(-1);}
+  else if(k==="PageDown"){e.preventDefault();go(1);}
+  else if(k==="Home"||k==="t"||k==="T"){e.preventDefault();today=toDS(new Date());goto(today);}
+  else if(k==="n"||k==="N"){e.preventDefault();editEvent(null);}
+  else if(k==="g"||k==="G"){e.preventDefault();openJump();}
+ });
+ // 弹窗里的单行输入框按 Enter = 点主按钮（保存 / 添加 / 导入）
+ $("modal").addEventListener("keydown",e=>{
+  if(e.key!=="Enter"||e.isComposing)return;
+  const t=e.target;if(!t||t.tagName!=="INPUT"||t.type==="file")return;
+  const p=$("mbox").querySelector(".pri");if(p){e.preventDefault();p.click();}
+ });
+})();
+
+/* ========== 弹窗 ========== */
+function openModal(html){$("mbox").innerHTML=html;$("modal").hidden=false;}
+function closeModal(){$("modal").hidden=true;$("mbox").innerHTML="";}
+$("modal").addEventListener("click",e=>{if(e.target===$("modal"))closeModal();});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(!$("modal").hidden)closeModal();else if(!$("sheet").hidden)closeSheet();}});
+const REPEATS=[["","不重复"],["FREQ=DAILY","每天"],["FREQ=WEEKLY","每周"],["FREQ=MONTHLY","每月"],["FREQ=YEARLY","每年"]];
+function editEvent(id){
+ const cur=id?my.find(m=>m.id===id):null;
+ const v=cur||{s:sel,t:"",sum:"",desc:"",rr:""};
+ openModal('<h3>'+(cur?"编辑日程":"添加日程")+'</h3>'+
+  '<div class="f"><label>标题</label><input id="evT" value="'+esc(v.sum)+'" placeholder="例如：开会、生日" maxlength="80"></div>'+
+  '<div class="f"><label>日期</label><input id="evD" type="date" value="'+esc(v.s)+'"></div>'+
+  '<div class="f"><label>时间（不填为全天）</label><input id="evH" type="time" value="'+esc(v.t)+'"></div>'+
+  '<div class="f"><label>重复</label><select id="evR">'+REPEATS.map(r=>'<option value="'+r[0]+'"'+(v.rr===r[0]?" selected":"")+'>'+r[1]+'</option>').join("")+'</select></div>'+
+  '<div class="f"><label>备注</label><textarea id="evN">'+esc(v.desc)+'</textarea></div>'+
+  '<div class="btns">'+(cur?'<button class="dan" id="evDel">删除</button>':'<button id="evCancel">取消</button>')+'<button class="pri" id="evSave">保存</button></div>');
+ $("evSave").addEventListener("click",()=>{
+  const sum=$("evT").value.trim(),d=$("evD").value;
+  if(!sum){toast("请先填写标题");return;}
+  if(!d){toast("请选择日期");return;}
+  const o={id:cur?cur.id:"m"+Date.now()+Math.floor(Math.random()*1000),s:d,t:$("evH").value,sum,desc:$("evN").value.trim(),rr:$("evR").value};
+  if(cur)my[my.indexOf(cur)]=o;else my.push(o);
+  saveMy();reindexMy();closeModal();goto(d);
+ });
+ if(cur)$("evDel").addEventListener("click",()=>{my=my.filter(m=>m!==cur);saveMy();reindexMy();closeModal();render();toast("已删除");});
+ else $("evCancel").addEventListener("click",closeModal);
+}
+function showText(title,text,filename,mime,note){
+ openModal('<h3>'+esc(title)+'</h3>'+(note?'<div class="hint">'+esc(note)+'</div>':"")+'<div class="f"><textarea class="mono" id="txOut" readonly>'+esc(text)+'</textarea></div>'+
+  '<div class="btns"><button id="txClose">关闭</button><button id="txCopy">复制</button><button class="pri" id="txDown">下载文件</button></div>');
+ $("txClose").addEventListener("click",closeModal);
+ $("txCopy").addEventListener("click",async()=>{
+  try{await navigator.clipboard.writeText(text);toast("已复制");}
+  catch(e){const t=$("txOut");t.select();try{document.execCommand("copy");toast("已复制");}catch(_){toast("请长按文本框手动复制");}}
+ });
+ $("txDown").addEventListener("click",()=>{
+  try{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:mime+";charset=utf-8"}));a.download=filename;document.body.appendChild(a);a.click();a.remove();toast("已开始下载");}
+  catch(e){toast("下载被浏览器拦截，请改用“复制”");}
+ });
+}
+
+/* ========== 设置页 ========== */
+function fmtTime(t){const d=new Date(t);return (d.getMonth()+1)+"月"+d.getDate()+"日 "+pad(d.getHours())+":"+pad(d.getMinutes());}
+function calStatus(c){
+ if(c.busy)return "正在更新…";
+ const n=c.data?c.data.e.length:0;
+ let s=c.url?"":"本地导入";
+ if(c.fallback)s="使用离线备用数据（官方放假安排）";
+ else if(c.updated)s=(c.url?"更新于 ":"导入于 ")+fmtTime(c.updated)+"　"+n+" 条";
+ else if(!c.url)s="本地导入　"+n+" 条";
+ return s;
+}
+function renderSettings(){
+ const sc=$("sheet").scrollTop;
+ $("sheetIn").innerHTML=
+  '<div class="sheet-head"><button class="back" id="stBack">← 返回</button><h3>设置</h3><span style="min-width:52px"></span></div>'+
+  '<h4>订阅与导入的日历</h4><div class="box">'+
+  cfg.cals.map(c=>'<div class="crow"><span class="cdot" style="background:'+c.color+'"></span><div class="ci"><b>'+esc(c.name)+'</b><small>'+esc(calStatus(c))+'</small>'+(c.err?'<small class="err">'+esc(c.err)+'</small>':"")+'</div>'+
+   '<input class="sw" type="checkbox" data-tog="'+c.id+'"'+(c.on?" checked":"")+' aria-label="显示">'+(c.url?'<button class="ib" data-ref="'+c.id+'" aria-label="更新">↻</button>':"")+'<button class="ib" data-del="'+c.id+'" aria-label="移除">✕</button></div>').join("")+
+  '<button class="act" id="stAddUrl">＋ 添加订阅网址<small>输入 .ics 链接，打开页面时自动更新</small></button>'+
+  '<button class="act" id="stFile">＋ 导入 .ics 文件<small>网站不允许直接读取时，先下载文件再导入</small></button></div>'+
+  '<h4>显示</h4><div class="box">'+
+  '<div class="opt"><span>每周从</span><select id="stWk"><option value="1"'+(cfg.weekStart===1?" selected":"")+'>周一</option><option value="0"'+(cfg.weekStart===0?" selected":"")+'>周日</option></select></div>'+
+  '<div class="opt"><span>显示农历</span><input class="sw" type="checkbox" id="stLunar"'+(cfg.showLunar?" checked":"")+'></div>'+
+  '<div class="opt"><span>显示“休 / 班”标记</span><input class="sw" type="checkbox" id="stBadge"'+(cfg.showBadge?" checked":"")+'></div>'+
+  '<div class="opt"><span>主题</span><button class="pill" id="stTheme">◉ '+themes[themeIndex][1]+'</button></div></div>'+
+  '<h4>数据</h4><div class="box">'+
+  '<button class="act" id="stExpIcs">导出我的日程（.ics）<small>共 '+my.length+' 条，可导入其他日历软件</small></button>'+
+  '<button class="act" id="stExpCfg">导出配置<small>订阅、我的日程、导入的日历和显示设置</small></button>'+
+  '<button class="act" id="stImpCfg">导入配置<small>换手机或重装后恢复</small></button>'+
+  '<button class="act" id="stReset">恢复默认订阅<small>补回被移除的三个默认订阅</small></button></div>'+
+  '<div class="hint kbhint">快捷键：← → ↑ ↓ 切换日期；PageUp / PageDown 或鼠标滚轮切换月份；T 回到今天；N 新建日程；G 跳转日期；Esc 关闭窗口。</div>'+
+  '<div class="hint">数据保存在本机浏览器里。订阅内容来自对应网站，更新是否成功取决于网络和该网站是否允许网页读取。</div>';
+ $("sheet").scrollTop=sc;
+}
+function openSheet(){$("sheet").hidden=false;document.body.style.overflow="hidden";renderSettings();}
+function closeSheet(){$("sheet").hidden=true;document.body.style.overflow="";}
+$("menuBtn").addEventListener("click",openSheet);
+function toggleCal(id,on){const c=cfg.cals.find(x=>x.id===id);if(c){c.on=on;saveCfg();render();}}
+function removeCal(id){
+ const c=cfg.cals.find(x=>x.id===id);if(!c)return;
+ cfg.cals=cfg.cals.filter(x=>x!==c);lsDel("cal_data_"+id);saveCfg();render();renderSettings();toast("已移除“"+c.name+"”");
+}
+function addUrlDialog(){
+ openModal('<h3>添加订阅网址</h3><div class="f"><label>名称（可不填）</label><input id="uN" maxlength="40"></div><div class="f"><label>.ics 链接</label><input id="uU" type="url" placeholder="https://… 或 webcal://…"></div>'+
+  '<div class="hint">部分网站不允许网页直接读取订阅，遇到时会提示失败，这时请下载 .ics 文件后用“导入 .ics 文件”。</div><div class="btns"><button id="uC">取消</button><button class="pri" id="uOk">添加</button></div>');
+ $("uC").addEventListener("click",closeModal);
+ $("uOk").addEventListener("click",()=>{
+  let u=$("uU").value.trim().replace(/^webcal:/i,"https:");
+  if(!/^https?:\/\//i.test(u)){toast("请输入以 https:// 开头的链接");return;}
+  if(cfg.cals.some(c=>c.url===u)){toast("这个订阅已经添加过了");return;}
+  let host="";try{host=new URL(u).hostname;}catch(e){}
+  const c={id:"u"+Date.now(),name:$("uN").value.trim()||host||"订阅日历",url:u,kind:"events",color:COLORS[cfg.cals.length%COLORS.length],on:true};
+  cfg.cals.push(c);saveCfg();closeModal();renderSettings();refreshCal(c);
+ });
+}
+function addLocalCal(name,p){
+ const c={id:"l"+Date.now()+Math.floor(Math.random()*1000),name:name||"导入的日历",url:"",kind:detectKind(p.events),color:COLORS[cfg.cals.length%COLORS.length],on:true,updated:Date.now(),data:compact(p.events)};
+ cfg.cals.push(c);indexCal(c);saveData(c);saveCfg();return c;
+}
+$("fileIcs").addEventListener("change",async e=>{
+ const files=Array.from(e.target.files||[]);e.target.value="";
+ for(const f of files){
+  try{
+   const p=parseICS(await f.text());
+   if(!p.events.length){toast("“"+f.name+"”里没有读取到日程");continue;}
+   addLocalCal(p.name||f.name.replace(/\.(ics|ical)$/i,""),p);toast("已导入 "+p.events.length+" 条日程");
+  }catch(err){toast("读取“"+f.name+"”失败");}
+ }
+ render();if(!$("sheet").hidden)renderSettings();
+});
+function icsEsc(s){return String(s).replace(/\\/g,"\\\\").replace(/;/g,"\\;").replace(/,/g,"\\,").replace(/\n/g,"\\n");}
+function exportIcs(){
+ const L=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//轻简日历//CN","CALSCALE:GREGORIAN","X-WR-CALNAME:我的日程"];
+ const stamp=new Date().toISOString().replace(/[-:]/g,"").replace(/\.\d+/,"");
+ my.forEach(m=>{
+  const d=m.s.replace(/-/g,"");
+  L.push("BEGIN:VEVENT","UID:"+m.id+"@light-calendar","DTSTAMP:"+stamp);
+  if(m.t)L.push("DTSTART:"+d+"T"+m.t.replace(":","")+"00");else L.push("DTSTART;VALUE=DATE:"+d,"DTEND;VALUE=DATE:"+addDays(m.s,1).replace(/-/g,""));
+  L.push("SUMMARY:"+icsEsc(m.sum));
+  if(m.desc)L.push("DESCRIPTION:"+icsEsc(m.desc));
+  if(m.rr)L.push("RRULE:"+m.rr);
+  L.push("END:VEVENT");
+ });
+ L.push("END:VCALENDAR");
+ showText("导出我的日程",L.join("\r\n"),"my-calendar.ics","text/calendar","共 "+my.length+" 条。点“下载文件”，或复制后保存为 .ics。");
+}
+function exportCfg(){
+ const local={};
+ cfg.cals.forEach(c=>{if(!c.url&&c.data)local[c.id]=c.data;});
+ const o={app:"light-calendar",v:1,theme:themes[themeIndex][0],cfg:{weekStart:cfg.weekStart,showLunar:cfg.showLunar,showBadge:cfg.showBadge,
+  cals:cfg.cals.map(c=>({id:c.id,name:c.name,url:c.url,kind:c.kind,color:c.color,on:c.on,builtin:c.builtin,updated:c.updated}))},my,local};
+ showText("导出配置",JSON.stringify(o),"light-calendar-config.json","application/json","保存好这段内容。在新设备上用“导入配置”粘贴或选择文件即可恢复。订阅类日历导入后会自动重新获取。");
+}
+function importCfgDialog(){
+ openModal('<h3>导入配置</h3><div class="hint">导入会替换当前的订阅、我的日程和显示设置。</div>'+
+  '<div class="f"><label>选择配置文件（.json）</label><input id="icF" type="file" accept=".json,application/json"></div>'+
+  '<div class="f"><label>或粘贴配置内容</label><textarea class="mono" id="icT"></textarea></div>'+
+  '<div class="btns"><button id="icC">取消</button><button class="pri" id="icOk">导入</button></div>');
+ $("icC").addEventListener("click",closeModal);
+ $("icF").addEventListener("change",async e=>{const f=e.target.files[0];if(f)$("icT").value=await f.text();});
+ $("icOk").addEventListener("click",()=>{
+  try{applyConfig(JSON.parse($("icT").value));closeModal();toast("配置已导入");}
+  catch(e){toast("无法识别这份配置，请确认内容完整");}
+ });
+}
+function applyConfig(o){
+ if(!o||o.app!=="light-calendar"||!o.cfg||!Array.isArray(o.cfg.cals))throw new Error("bad");
+ cfg.cals.forEach(c=>lsDel("cal_data_"+c.id));
+ cfg={weekStart:o.cfg.weekStart===0?0:1,showLunar:o.cfg.showLunar!==false,showBadge:o.cfg.showBadge!==false,cals:o.cfg.cals.map(c=>Object.assign({},c))};
+ my=Array.isArray(o.my)?o.my:[];saveMy();reindexMy();
+ const ti=themes.findIndex(t=>t[0]===o.theme);if(ti>=0){themeIndex=ti;lsSet("cal_theme",o.theme);applyTheme();}
+ cfg.cals.forEach(c=>{
+  c.updated=c.url?undefined:c.updated;
+  if(!c.url&&o.local&&o.local[c.id]){c.data=o.local[c.id];saveData(c);}
+  indexCal(c);
+ });
+ saveCfg();render();if(!$("sheet").hidden)renderSettings();
+ cfg.cals.filter(c=>c.url&&c.on!==undefined).forEach(c=>refreshCal(c,true));
+}
+$("sheetIn").addEventListener("click",e=>{
+ const t=e.target;
+ if(t.closest("#stBack"))return closeSheet();
+ const ref=t.closest("[data-ref]");if(ref)return refreshCal(cfg.cals.find(c=>c.id===ref.dataset.ref));
+ const del=t.closest("[data-del]");if(del)return removeCal(del.dataset.del);
+ if(t.closest("#stAddUrl"))return addUrlDialog();
+ if(t.closest("#stFile"))return $("fileIcs").click();
+ if(t.closest("#stTheme")){themeIndex=(themeIndex+1)%themes.length;lsSet("cal_theme",themes[themeIndex][0]);applyTheme();return renderSettings();}
+ if(t.closest("#stExpIcs"))return exportIcs();
+ if(t.closest("#stExpCfg"))return exportCfg();
+ if(t.closest("#stImpCfg"))return importCfgDialog();
+ if(t.closest("#stReset")){
+  let n=0;DEFAULTS.forEach(d=>{if(!cfg.cals.some(c=>c.id===d.id)){const c=Object.assign({},d);cfg.cals.push(c);indexCal(c);refreshCal(c,true);n++;}});
+  saveCfg();renderSettings();return toast(n?"已恢复 "+n+" 个默认订阅":"默认订阅都在列表里");
+ }
+});
+$("sheetIn").addEventListener("change",e=>{
+ const t=e.target;
+ if(t.dataset&&t.dataset.tog)return toggleCal(t.dataset.tog,t.checked);
+ if(t.id==="stWk"){cfg.weekStart=+t.value;saveCfg();render();}
+ else if(t.id==="stLunar"){cfg.showLunar=t.checked;saveCfg();render();}
+ else if(t.id==="stBadge"){cfg.showBadge=t.checked;saveCfg();render();}
+});
+
+/* ========== 启动 ========== */
+(function init(){
+ reindexMy();
+ cfg.cals.forEach(c=>{if(!c.url){c.data=lsGet("cal_data_"+c.id);}else c.data=lsGet("cal_data_"+c.id);indexCal(c);});
+ render();
+ const STALE=3*864e5;
+ cfg.cals.forEach(c=>{if(c.url&&c.on&&(!c.data||c.fallback||!c.updated||Date.now()-c.updated>STALE))refreshCal(c,true);});
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden){const t=toDS(new Date());if(t!==today){today=t;render();}}});
+})();
+</script>
+</body>
+</html>
